@@ -3,6 +3,21 @@ import axios from 'axios';
 import { AlertTriangle, Award, CheckCircle2, Eye, FileText, RefreshCw, ShieldAlert, UploadCloud, X } from 'lucide-react';
 import { API_BASE_URL } from '../api';
 
+const parseTags = (value) => {
+  try {
+    const parsed = JSON.parse(value || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const getBiasTone = (score = 0) => {
+  if (score > 50) return 'danger';
+  if (score > 25) return 'warning';
+  return 'success';
+};
+
 export default function Recruiter() {
   const [jobs, setJobs] = useState([]);
   const [selectedJob, setSelectedJob] = useState('');
@@ -15,6 +30,15 @@ export default function Recruiter() {
   const fileInputRef = useRef(null);
 
   const token = localStorage.getItem('token');
+  const selectedJobDetails = jobs.find((job) => String(job.id) === String(selectedJob));
+  const comparisonStats = candidates.length > 0
+    ? {
+        topScore: Math.max(...candidates.map((candidate) => candidate.score || 0)),
+        averageScore: Math.round(candidates.reduce((sum, candidate) => sum + (candidate.score || 0), 0) / candidates.length),
+        averageBias: Math.round(candidates.reduce((sum, candidate) => sum + (candidate.bias_score || 0), 0) / candidates.length),
+      }
+    : null;
+
   const fetchJobs = useCallback(async () => {
     const headers = { Authorization: `Bearer ${token}` };
     try {
@@ -147,11 +171,25 @@ export default function Recruiter() {
                 <h2 className="section-title flex items-center gap-2">
                   <ShieldAlert className="h-5 w-5 text-primary" /> Judge's Privilege View
                 </h2>
-                <p className="section-subtitle">Original extraction vs PII-anonymised text.</p>
+                <p className="section-subtitle">Original extraction vs PII-anonymised text with comparison signals.</p>
               </div>
               <button onClick={() => setSideBySide(null)} className="icon-button" aria-label="Close modal">
                 <X className="h-5 w-5" />
               </button>
+            </div>
+            <div className="comparison-strip">
+              <div>
+                <span>Match</span>
+                <strong>{sideBySide.score}/100</strong>
+              </div>
+              <div>
+                <span>AI Confidence</span>
+                <strong>{sideBySide.confidence_score}%</strong>
+              </div>
+              <div>
+                <span>Bias Signal</span>
+                <strong className={`tone-${getBiasTone(sideBySide.bias_score)}`}>{sideBySide.bias_score || 0}%</strong>
+              </div>
             </div>
             <div className="compare-grid">
               <div className="compare-pane">
@@ -246,13 +284,34 @@ export default function Recruiter() {
 
             <div className="glass-card">
               <div className="mb-6 flex flex-col gap-3 border-b border-subtle pb-5 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                  <h3 className="section-title flex items-center gap-3">
-                    <Award className="h-6 w-6 text-primary" /> Blind Shortlist
-                  </h3>
-                  <p className="section-subtitle">Candidates ranked without demographic identifiers.</p>
+              <div>
+                <h3 className="section-title flex items-center gap-3">
+                  <Award className="h-6 w-6 text-primary" /> Blind Shortlist
+                </h3>
+                  <p className="section-subtitle">
+                    {selectedJobDetails
+                      ? `Comparing candidates for ${selectedJobDetails.title}.`
+                      : 'Candidates ranked without demographic identifiers.'}
+                  </p>
                 </div>
               </div>
+
+              {comparisonStats && (
+                <div className="comparison-strip mb-6">
+                  <div>
+                    <span>Top Match</span>
+                    <strong>{comparisonStats.topScore}/100</strong>
+                  </div>
+                  <div>
+                    <span>Average Match</span>
+                    <strong>{comparisonStats.averageScore}/100</strong>
+                  </div>
+                  <div>
+                    <span>Average Bias</span>
+                    <strong className={`tone-${getBiasTone(comparisonStats.averageBias)}`}>{comparisonStats.averageBias}%</strong>
+                  </div>
+                </div>
+              )}
 
               <div className="space-y-4">
                 {candidates.length === 0 ? (
@@ -261,8 +320,11 @@ export default function Recruiter() {
                   </div>
                 ) : (
                   candidates.map((candidate, idx) => {
-                    const tags = JSON.parse(candidate.explainability_tags || '[]');
+                    const tags = parseTags(candidate.explainability_tags);
                     const isTopMatch = idx === 0;
+                    const scoreGap = comparisonStats ? comparisonStats.topScore - (candidate.score || 0) : 0;
+                    const averageDelta = comparisonStats ? (candidate.score || 0) - comparisonStats.averageScore : 0;
+                    const biasTone = getBiasTone(candidate.bias_score);
 
                     return (
                       <article key={candidate.id} className={`candidate-card ${isTopMatch ? 'candidate-card-top' : ''}`}>
@@ -288,6 +350,23 @@ export default function Recruiter() {
                             <strong>{candidate.score}</strong>
                             <span>Match Score</span>
                             <small>AI Confidence: {candidate.confidence_score}%</small>
+                          </div>
+                        </div>
+
+                        <div className="comparison-metrics">
+                          <div>
+                            <span>Rank Gap</span>
+                            <strong>{scoreGap === 0 ? 'Top match' : `${scoreGap} pts behind #1`}</strong>
+                          </div>
+                          <div>
+                            <span>Vs Average</span>
+                            <strong className={averageDelta >= 0 ? 'tone-success' : 'tone-danger'}>
+                              {averageDelta >= 0 ? '+' : ''}{averageDelta} pts
+                            </strong>
+                          </div>
+                          <div>
+                            <span>Bias Signal</span>
+                            <strong className={`tone-${biasTone}`}>{candidate.bias_score || 0}%</strong>
                           </div>
                         </div>
 

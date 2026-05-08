@@ -10,6 +10,7 @@ import schemas
 import models
 from services.auth import require_role
 from services.anonymizer import strip_pii
+from services.bias_detector import detect_bias
 from services.scorer import calculate_score
 
 router = APIRouter(prefix="/upload", tags=["upload"])
@@ -81,6 +82,11 @@ async def upload_resume(
         
     # Score
     score, explainability_tags, confidence_score = calculate_score(job.description, anonymised_text)
+    bias_score, bias_details = detect_bias(raw_text)
+    if bias_details:
+        explainability = json.loads(explainability_tags)
+        explainability.append(f"Resume bias signal: {int(bias_score)}%")
+        explainability_tags = json.dumps(explainability)
     
     candidate = models.Candidate(
         job_id=job.id,
@@ -90,6 +96,7 @@ async def upload_resume(
         real_name=real_name,
         score=score,
         confidence_score=confidence_score,
+        bias_score=int(bias_score),
         explainability_tags=explainability_tags,
         revealed=False
     )

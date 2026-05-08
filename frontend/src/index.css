@@ -669,6 +669,61 @@ html[data-theme='dark'] .page-heading {
   text-transform: none;
 }
 
+.comparison-strip,
+.comparison-metrics {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.comparison-strip {
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--surface));
+  padding: 1rem 1.25rem;
+}
+
+.comparison-metrics {
+  margin-top: 1rem;
+}
+
+.comparison-strip > div,
+.comparison-metrics > div {
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.5rem;
+  background: hsl(var(--surface-strong));
+  padding: 0.75rem;
+}
+
+.comparison-strip span,
+.comparison-metrics span {
+  display: block;
+  color: hsl(var(--muted));
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.comparison-strip strong,
+.comparison-metrics strong {
+  display: block;
+  margin-top: 0.25rem;
+  color: hsl(var(--foreground));
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.tone-success {
+  color: hsl(var(--success)) !important;
+}
+
+.tone-warning {
+  color: hsl(var(--warning)) !important;
+}
+
+.tone-danger {
+  color: hsl(var(--danger)) !important;
+}
+
 .candidate-actions {
   display: flex;
   flex-wrap: wrap;
@@ -865,6 +920,10 @@ html[data-theme='dark'] .page-heading {
   .control-card {
     flex-direction: row;
     align-items: flex-end;
+  }
+  .comparison-strip,
+  .comparison-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

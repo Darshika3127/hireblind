@@ -36,6 +36,7 @@ def ensure_sqlite_schema():
     })
     add_missing_columns("candidates", {
         "confidence_score": "INTEGER DEFAULT 0",
+        "bias_score": "INTEGER DEFAULT 0",
         "original_text": "TEXT",
         "session_ended": "BOOLEAN DEFAULT 0",
     })

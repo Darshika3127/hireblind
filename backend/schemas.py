@@ -40,6 +40,7 @@ class CandidateOut(BaseModel):
     real_name: Optional[str] = None
     real_contact: Optional[str] = None
     confidence_score: int = 0
+    bias_score: int = 0
     original_text: Optional[str] = None
     
     class Config:

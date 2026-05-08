@@ -30,6 +30,7 @@ class Candidate(Base):
     real_contact = Column(String, nullable=True)
     score = Column(Integer, default=0)
     confidence_score = Column(Integer, default=0)
+    bias_score = Column(Integer, default=0)
     original_text = Column(Text, nullable=True)
     explainability_tags = Column(Text, default="[]") # JSON list
     revealed = Column(Boolean, default=False)
