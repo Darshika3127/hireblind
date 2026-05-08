@@ -2,6 +2,7 @@ import { useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { Lock, UserCircle2 } from 'lucide-react';
+import { API_BASE_URL } from '../api';
 
 export default function Login({ setToken, setRole }) {
   const [email, setEmail] = useState('');
@@ -15,9 +16,9 @@ export default function Login({ setToken, setRole }) {
     e.preventDefault();
     try {
       if (isRegister) {
-        await axios.post('http://localhost:8000/auth/register', { email, password, role });
+        await axios.post(`${API_BASE_URL}/auth/register`, { email, password, role });
       }
-      const res = await axios.post('http://localhost:8000/auth/login', { email, password, role: 'ignored' });
+      const res = await axios.post(`${API_BASE_URL}/auth/login`, { email, password, role: 'ignored' });
       localStorage.setItem('token', res.data.access_token);
       localStorage.setItem('role', res.data.role);
       setToken(res.data.access_token);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { AlertTriangle, Award, CheckCircle2, Eye, FileText, ShieldAlert, UploadCloud, X } from 'lucide-react';
+import { AlertTriangle, Award, CheckCircle2, Eye, FileText, RefreshCw, ShieldAlert, UploadCloud, X } from 'lucide-react';
+import { API_BASE_URL } from '../api';
 
 export default function Recruiter() {
   const [jobs, setJobs] = useState([]);
@@ -9,26 +10,32 @@ export default function Recruiter() {
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [sideBySide, setSideBySide] = useState(null);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const fileInputRef = useRef(null);
 
   const token = localStorage.getItem('token');
   const fetchJobs = useCallback(async () => {
     const headers = { Authorization: `Bearer ${token}` };
     try {
-      const res = await axios.get('http://localhost:8000/jobs/', { headers });
+      const res = await axios.get(`${API_BASE_URL}/jobs/`, { headers });
       setJobs(res.data);
+      setError('');
     } catch (err) {
       console.error(err);
+      setError(err.response?.data?.detail || 'Could not load active jobs. Make sure the backend API is running on port 8000.');
     }
   }, [token]);
 
   const fetchCandidates = useCallback(async () => {
     const headers = { Authorization: `Bearer ${token}` };
     try {
-      const res = await axios.get(`http://localhost:8000/upload/candidates/${selectedJob}`, { headers });
+      const res = await axios.get(`${API_BASE_URL}/upload/candidates/${selectedJob}`, { headers });
       setCandidates(res.data);
+      setError('');
     } catch (err) {
       console.error(err);
+      setError(err.response?.data?.detail || 'Could not load candidates for this job.');
     }
   }, [selectedJob, token]);
 
@@ -36,6 +43,14 @@ export default function Recruiter() {
     // Initial data hydration is intentionally handled here.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void fetchJobs();
+  }, [fetchJobs]);
+
+  useEffect(() => {
+    const refreshJobs = () => {
+      void fetchJobs();
+    };
+    window.addEventListener('focus', refreshJobs);
+    return () => window.removeEventListener('focus', refreshJobs);
   }, [fetchJobs]);
 
   useEffect(() => {
@@ -50,7 +65,10 @@ export default function Recruiter() {
     if (files.length === 0) return;
 
     setIsUploading(true);
+    setError('');
+    setSuccess('');
     let completed = 0;
+    const failedFiles = [];
     setUploadProgress(0);
 
     for (const file of files) {
@@ -58,16 +76,22 @@ export default function Recruiter() {
       const formData = new FormData();
       formData.append('file', file);
       try {
-        await axios.post(`http://localhost:8000/upload/resume/${selectedJob}`, formData, { headers });
+        await axios.post(`${API_BASE_URL}/upload/resume/${selectedJob}`, formData, { headers });
       } catch (err) {
         console.error('Upload error', err);
+        failedFiles.push(`${file.name}: ${err.response?.data?.detail || 'Upload failed'}`);
       }
       completed++;
       setUploadProgress(Math.round((completed / files.length) * 100));
     }
 
     setIsUploading(false);
-    fetchCandidates();
+    await fetchCandidates();
+    if (failedFiles.length > 0) {
+      setError(failedFiles.join(' | '));
+    } else {
+      setSuccess(`${files.length} resume${files.length === 1 ? '' : 's'} uploaded successfully.`);
+    }
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -76,7 +100,7 @@ export default function Recruiter() {
 
     try {
       const headers = { Authorization: `Bearer ${token}` };
-      const res = await axios.post(`http://localhost:8000/upload/candidates/${id}/reveal`, {}, { headers });
+      const res = await axios.post(`${API_BASE_URL}/upload/candidates/${id}/reveal`, {}, { headers });
       setCandidates(candidates.map((c) => (c.id === id ? { ...c, revealed: true, real_name: res.data.real_name } : c)));
     } catch (err) {
       console.error(err);
@@ -92,7 +116,7 @@ export default function Recruiter() {
       const formData = new URLSearchParams();
       formData.append('reason', reason);
 
-      await axios.post(`http://localhost:8000/upload/candidates/${id}/override`, formData, {
+      await axios.post(`${API_BASE_URL}/upload/candidates/${id}/override`, formData, {
         headers: { ...headers, 'Content-Type': 'application/x-www-form-urlencoded' },
       });
       alert('Override logged successfully for compliance.');
@@ -105,7 +129,7 @@ export default function Recruiter() {
     if (!window.confirm('EU AI ACT REQUIREMENT: This will permanently purge all PII and Original Resumes for this session. Continue?')) return;
     try {
       const headers = { Authorization: `Bearer ${token}` };
-      await axios.post(`http://localhost:8000/upload/session/end/${selectedJob}`, {}, { headers });
+      await axios.post(`${API_BASE_URL}/upload/session/end/${selectedJob}`, {}, { headers });
       alert('Session ended. PII successfully purged from the database.');
       fetchCandidates();
     } catch (err) {
@@ -152,15 +176,18 @@ export default function Recruiter() {
           </div>
           <div className="stat-strip">
             <div>
+              <strong>{jobs.length}</strong>
+              <span>Active jobs</span>
+            </div>
+            <div>
               <strong>{candidates.length}</strong>
               <span>Candidates</span>
             </div>
-            <div>
-              <strong>{selectedJob ? 'On' : 'Off'}</strong>
-              <span>Session</span>
-            </div>
           </div>
         </div>
+
+        {error && <div className="notice notice-danger">{error}</div>}
+        {success && <div className="notice notice-success">{success}</div>}
 
         <div className="glass-card control-card">
           <div className="flex-1">
@@ -175,7 +202,13 @@ export default function Recruiter() {
                 <option key={j.id} value={j.id}>{j.title}</option>
               ))}
             </select>
+            {jobs.length === 0 && (
+              <p className="section-subtitle mt-2">No jobs found yet. Publish one from the admin page, then refresh.</p>
+            )}
           </div>
+          <button type="button" onClick={fetchJobs} className="btn btn-ghost">
+            <RefreshCw className="h-4 w-4" /> Refresh Jobs
+          </button>
           {selectedJob && (
             <button onClick={endSession} className="btn btn-danger">
               <ShieldAlert className="h-5 w-5" /> End Session & Purge PII

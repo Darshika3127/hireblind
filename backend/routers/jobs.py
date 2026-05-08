@@ -6,6 +6,7 @@ import models
 from services.auth import require_role
 from services.bias_detector import detect_bias, get_bias_recommendations
 import json
+from typing import List
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -24,6 +25,11 @@ def create_job(job: schemas.JobCreate, db: Session = Depends(get_db), current_us
     db.commit()
     db.refresh(new_job)
     return new_job
+
+@router.get("/", response_model=List[schemas.JobOut])
+def get_jobs(db: Session = Depends(get_db), current_user: models.User = Depends(require_role(["admin", "recruiter"]))):
+    jobs = db.query(models.Job).all()
+    return jobs
 
 @router.post("/check-bias")
 def check_bias(bias_check: schemas.BiasCheck, current_user: models.User = Depends(require_role(["admin", "recruiter"]))):

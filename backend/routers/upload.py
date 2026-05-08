@@ -1,3 +1,4 @@
+import io
 from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException
 from sqlalchemy.orm import Session
 import fitz # PyMuPDF
@@ -20,17 +21,26 @@ def extract_text_from_pdf(file_content: bytes) -> str:
         for page in doc:
             text += page.get_text()
         return text
-    except Exception as e:
+    except Exception:
         return ""
 
-import docx
-import io
+try:
+    import docx
+except ImportError:
+    docx = None
 
 def extract_text_from_docx(file_content: bytes) -> str:
+    if docx is None:
+        raise HTTPException(
+            status_code=500,
+            detail="DOCX support is not installed. Run: pip install python-docx",
+        )
     try:
         doc = docx.Document(io.BytesIO(file_content))
         return "\n".join([para.text for para in doc.paragraphs])
-    except Exception as e:
+    except HTTPException:
+        raise
+    except Exception:
         return ""
 
 @router.post("/resume/{job_id}")
@@ -40,7 +50,8 @@ async def upload_resume(
     db: Session = Depends(get_db), 
     current_user: models.User = Depends(require_role(["recruiter"]))
 ):
-    if not (file.filename.endswith('.pdf') or file.filename.endswith('.docx')):
+    filename_lower = file.filename.lower()
+    if not (filename_lower.endswith('.pdf') or filename_lower.endswith('.docx')):
         raise HTTPException(status_code=400, detail="Only PDF and DOCX files are supported currently.")
         
     job = db.query(models.Job).filter(models.Job.id == job_id).first()
@@ -48,7 +59,7 @@ async def upload_resume(
         raise HTTPException(status_code=404, detail="Job not found")
         
     content = await file.read()
-    if file.filename.endswith('.pdf'):
+    if filename_lower.endswith('.pdf'):
         raw_text = extract_text_from_pdf(content)
     else:
         raw_text = extract_text_from_docx(content)

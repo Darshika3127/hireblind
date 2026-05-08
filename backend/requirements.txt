@@ -5,10 +5,8 @@ alembic
 python-multipart
 python-jose[cryptography]
 passlib[bcrypt]
-spacy==3.7.5
-spacy-transformers
-sentence-transformers
+PyMuPDF
+python-docx
 scikit-learn
 pandas
 numpy
-transformers
