@@ -16,6 +16,8 @@ class Job(Base):
     title = Column(String, index=True)
     description = Column(Text)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    bias_score = Column(Integer, default=0)  # 0-100 bias rating
+    bias_details = Column(Text, default="{}")  # JSON string of bias categories and terms
     candidates = relationship("Candidate", back_populates="job", cascade="all, delete-orphan")
 
 class Candidate(Base):
